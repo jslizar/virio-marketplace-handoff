@@ -8,7 +8,7 @@
       "name": "content-engine",
       "source": "./plugins/content-engine",
       "description": "Unified LinkedIn content engine: one pipeline for ABM, TOFU, MOFU, and BOFU posts, pulling viral formats from selectable libraries (Virio corpus, Millie's curated list, and the weekly Emerging scan \u2014 multi-select, pooled). Resolves named clients via Virio first. Pick a winning draft and it generates a paste-ready Claude graphic prompt. Library auto-refreshes and self-heals each run. Requires the Virio MCP connector.",
-      "version": "0.9.1"
+      "version": "0.10.0"
     },
     {
       "name": "copy-post",

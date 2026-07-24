@@ -1,6 +1,6 @@
 ---
 name: creators
-description: Find and mine LinkedIn creators whose strategy a client should copy. Use when the user says "find influencers for [client]", "who should [client] copy", "copy this person's strategy" with a LinkedIn profile link, "mine this creator", "creator research for [client]", or pastes a list of creator names/handles. Discovers creators from the Supabase corpus and Apify (or skips discovery when given a link or list), then for each creator mines their 15 most recent posts and top viral posts, ranks lightly by consistency and engagement rate, and writes per-creator strategy cards to clients/<slug>/creators/ for the copy-post and scout machinery to consume. Strategy mining for content creation — NOT KOL outreach scoring.
+description: Find and mine LinkedIn creators whose strategy a client should copy. Use when the user says "find influencers for [client]", "who should [client] copy", "copy this person's strategy" with a LinkedIn profile link, "mine this creator", "creator research for [client]", or pastes a list of creator names/handles. Discovers creators via Apify LinkedIn keyword search (or skips discovery when given a link or list), then for each creator mines their 15 most recent posts and top viral posts, ranks lightly by consistency and engagement rate, and writes per-creator strategy cards to clients/<slug>/creators/ for the copy-post and scout machinery to consume. Strategy mining for content creation — NOT KOL outreach scoring.
 ---
 
 # Creators
@@ -16,14 +16,13 @@ pipeline, and the posting pipeline never triggers it.
 
 ## Data boundary — hard rules
 
-- Corpus reads: Supabase project `jacob-content`, tables **`viral_posts_all`**
-  and **`outlier`** ONLY. NEVER read `viral_posts` (the user's personal-content
-  bank). `abm_posts` is not this skill's business.
-- This skill is **SELECT-only**. It never INSERTs, UPDATEs, or migrates —
-  mined posts do not enter the corpus from here (the weekly viral-scan owns
-  ingestion).
-- **No fabrication.** Every metric on a card traces to a real corpus row or a
-  real API response. A field no source answered is written `[unverified]` —
+- **This skill NEVER calls Supabase.** No corpus reads, no `execute_sql`, no
+  exceptions, in any mode. The corpus (`viral_posts_all`, `outlier`,
+  `viral_posts`, `abm_posts`) belongs to scout and the scheduled tasks — not
+  to creator mining. All discovery and scraping is Apify; web search covers
+  name resolution and profile gaps.
+- **No fabrication.** Every metric on a card traces to a real API response.
+  A field no source answered is written `[unverified]` —
   never estimated, never padded. This especially applies to follower counts,
   engagement rates, and "their best post": if you can't verify it, say so.
 - Never write into the plugin directory. All output goes to the working
@@ -66,10 +65,10 @@ list stand alone (say so when it happens). All output is client-scoped — the
 same creator mined for two clients gets two cards, because "how to copy
 this" is client-specific.
 
-Division of labor, do not cross it: Virio resolves clients and supplies
-their context (publishers, strategy, tone, ICP). It is NEVER used to scrape
-posts or profiles — Apify owns all scraping (its profile feed proved to be a
-stale cache).
+Division of labor, do not cross it: **Virio** resolves clients and supplies
+their context (publishers, strategy, tone, ICP) — it is NEVER used to scrape
+posts or profiles (its profile feed proved to be a stale cache). **Apify**
+owns all discovery and scraping. **Supabase** is never called.
 
 ## Step 1 — ground on context.md
 
@@ -90,115 +89,78 @@ stale cache).
 ### Keywords (STOP)
 
 Derive 5–10 niche keywords from context.md — category terms, buyer language,
-named problem spaces from ICP and Pillars. Not the client's brand name. Where
-possible, map keywords onto the corpus tag vocabulary (real tags, by volume):
-`ai_ml`, `personal_development`, `leadership`, `product`, `industry_news`,
-`career`, `content_creation`, `marketing`, `entrepreneurship`, `hiring`,
-`engineering`, `productivity`, `startups`, `health_wellness`, `strategy`,
-`personal_brand`, `sales`, `data_analytics`, `culture`, `education`,
-`operations`, `finance`, `sustainability`, `diversity_inclusion`,
-`social_media`, `design_creative`, `cybersecurity`, `management`,
-`supply_chain`, `growth`, `legal`, `fundraising`, `customer_success`,
-`partnerships`, `remote_work`, `saas`, `ecommerce`. Keywords that don't map to
-a tag still work via the text match below.
+named problem spaces from ICP and Pillars. Not the client's brand name.
+These are plain LinkedIn search-bar terms: phrase them the way a person in
+the niche would search ("event marketing ROI", "field marketing"), not as
+tags or booleans.
 
-Print the full keyword list in the chat: corpus tags and free-text terms as
-a bulleted list, each with a one-line source rationale ("from ICP persona:
-…", "from pillar: …"). Then ask approve / edit with short option labels
+Print the full keyword list in the chat as a bulleted list, each term with a
+one-line source rationale ("from ICP persona: …", "from pillar: …"). Then ask approve / edit with short option labels
 ("Approve as-is", "Niche-only", "Wider net") — the keywords themselves live
 in the chat above, never only inside the options. STOP.
 
-### Corpus discovery
-
-Aggregate creators (not posts). Run this shape against `viral_posts_all`, then
-again against `outlier`, and merge on `creator_username`:
-
-```sql
-select creator_username,
-       max(creator_first_name)  as first_name,
-       max(creator_last_name)   as last_name,
-       max(creator_headline)    as headline,
-       max(creator_profile_url) as profile_url,
-       count(*)                                 as matching_posts,
-       count(*) filter (where is_outlier)       as outlier_posts,
-       round(avg(coalesce(engagement_score,0))) as avg_engagement,
-       max(coalesce(engagement_score,0))        as peak_engagement,
-       max(posted_at)                           as last_seen
-from viral_posts_all
-where not is_deleted
-  and not is_company_post
-  and creator_username is not null
-  and post_text is not null
-  and (topic_tags && array['<tag1>','<tag2>']::text[]
-       or post_text ilike any (array['%<kw1>%','%<kw2>%']))
-group by creator_username
-having count(*) >= 2
-order by count(*) filter (where is_outlier) desc,
-         avg(coalesce(engagement_score,0)) desc
-limit 25;
-```
-
-Two learned gotchas, do not regress: `engagement_score` is null on many rows
-and Postgres sorts nulls FIRST on `desc` — always wrap in `coalesce(..., 0)`.
-And keep `having count(*) >= 2`: one viral post is a fluke, not a strategy —
-a creator must show up more than once to be a strategy source.
-
-Vocabulary guard: these rows are **creators**, never "formats" or "viral
-formats" — that's scout's word for its format specs mined from the same
-table. Say "found N creators in the corpus," never "pulled N viral formats."
-
-### Live top-up (Apify) — only if the corpus yields < 8 candidates
+### Apify discovery
 
 Pinned actor: `harvestapi/linkedin-post-search` (id `buIWk2uOUzTmcLsuB`).
-Check the input schema with `fetch-actor-details` before the first call of the
-session. Discovery input:
+Check the input schema with `fetch-actor-details` before the first call of
+the session. Run the approved keywords as searches:
 
 ```json
-{"searchQueries": ["<kw1>", "<kw2>", "<kw3>"], "maxPosts": 10,
+{"searchQueries": ["<kw1>", "<kw2>", "<kw3>", "<kw4>"], "maxPosts": 15,
  "postedLimit": "month", "sortBy": "relevance", "profileScraperMode": "short"}
 ```
 
-Max 2 discovery runs, maxItems ≤ 50 each. Group results by author; keep
-authors with ≥ 2 posts clearing 300+ reactions (relevance sort applies no
-engagement filter, so apply the floor strictly).
+(`sortBy`/`postedLimit` are fine with `searchQueries` — the 0-items gotcha
+below applies only to `authorUrls`.)
+
+Max 3 discovery runs, maxItems ≤ 50 each. Group results by author. Keep
+authors with **≥ 2 posts clearing 300+ likes** in the window — relevance
+sort applies no engagement filter, so apply the floor strictly, and one
+strong post is a fluke, not a strategy source.
+
+Vocabulary guard: what discovery finds are **creators**, never "formats" or
+"viral formats" — that's scout's word for its library specs. Say "found N
+creators," never "pulled N viral formats."
 
 ### Hard filters (drop, and record every drop in the index's Dropped section)
 
 - **Dedupe** by normalized name (lowercase, strip punctuation/emoji/
-  credentials) and by LinkedIn profile URL, across corpus and live results.
-- **Inactive**: fewer than 5 posts in the last 90 days (corpus `posted_at`
-  spread, or live feed when checked).
+  credentials) and by LinkedIn profile URL, across all search results.
+- **Inactive**: checked at mining time from the pulled sample — fewer than 5
+  posts in the last 90 days drops the creator (noted in the index, no card).
 - **Competitor**: the creator is, or works for, a company in the client's
   competitive set (from context.md Canon/ICP) — match against headline and
   company strings. Borderline calls are kept but flagged on the card.
-- **Company pages**: people only — `not is_company_post`, skip `/company/`
-  URLs.
+- **Company pages**: people only — skip `/company/` author URLs and
+  non-person author types.
 
 ### Rank and pick (STOP)
 
 Light ranking — a sort order, not a scoring product. Score /10:
 
-- **Consistency 0–4** — distinct outlier posts (4 = 4+)
-- **Engagement 0–3** — median reactions ÷ followers when followers are known;
-  otherwise median reactions with the rate marked `[unverified]`
-- **Activity 0–2** — posts per 90 days
+- **Consistency 0–4** — posts clearing the 300-like floor in the search
+  window (4 = 4+)
+- **Engagement 0–3** — median likes across their matching posts; ÷ followers
+  when a follower count is known, otherwise mark the rate `[unverified]`
+- **Activity 0–2** — how recent and dense their matching posts are
 - **Relevance 0–1** — keyword/pillar overlap in their matching posts
 
 Print the ranked longlist in the chat as one markdown table: rank, name,
-headline, matching posts, outliers, avg engagement, last seen, source
-(corpus / live / both). Then ask which to shortlist with short option
-labels (names only — the evidence stays in the table above). The user picks
-the shortlist — **default 5** (mining budget). More than 8 requires an
-explicit budget warning and confirmation. STOP.
+headline, matching posts, posts over the floor, median likes, latest post
+date. Then ask which to shortlist with short option labels (names only —
+the evidence stays in the table above). The user picks the shortlist —
+**default 5** (mining budget). More than 8 requires an explicit budget
+warning and confirmation. STOP.
 
 ## Mining — every mode converges here
 
-One Apify run covers both the profile and the recent posts — pinned actor
-`harvestapi/linkedin-post-search`, batching ≤ 3 creators per run:
+One Apify run covers the profile, the recent posts, AND the viral sample —
+pinned actor `harvestapi/linkedin-post-search`, batching ≤ 2 creators per
+run (2 × 25 posts stays under the 50-item cap):
 
 ```json
 {"authorUrls": ["https://www.linkedin.com/in/<a>/", "https://www.linkedin.com/in/<b>/"],
- "maxPosts": 15, "profileScraperMode": "main"}
+ "maxPosts": 25, "profileScraperMode": "main"}
 ```
 
 Two validated gotchas (2026-07-22), do not regress:
@@ -220,42 +182,26 @@ Per shortlisted creator, from that run:
    `author.about`, `author.location.linkedinText`, current company from
    `author.experience` if needed. Any field the scrape doesn't return →
    web-search fallback, else `[unverified]`.
-2. **15 most recent posts** — the post items: URL, full text, date, likes,
-   comments, shares. The hook is the first line of `content`. Skip rows with
-   empty `content`.
+2. **15 most recent posts** — the newest 15 of the 25-post sample: URL, full
+   text, date, likes, comments, shares. The hook is the first line of
+   `content`. Skip rows with empty `content`.
 
-   Label engagement by source and never mix them in one stat: Apify reports
-   `likes` (undercounts LinkedIn's full reaction total); the corpus reports
-   `total_reactions`.
-3. **Top viral posts (up to 5)** — union of two verified sources, deduped on
-   `post_url`, top 5 by engagement:
-   - Corpus lookup, run against BOTH `viral_posts_all` and `outlier`:
-
-     ```sql
-     select post_url, hook, hook_type, format_archetype, post_text,
-            total_reactions, total_comments, total_reposts,
-            coalesce(engagement_score,0) as engagement_score, is_outlier,
-            posted_at, funnel_stage
-     from viral_posts_all
-     where (creator_username = '<username>'
-            or creator_profile_url ilike '%/in/<username>%')
-       and not is_deleted
-     order by coalesce(engagement_score,0) desc,
-              total_reactions desc nulls last
-     limit 10;
-     ```
-
-   - Live outliers within the fetched recent sample: reactions ≥ 3× the
-     creator's own sample median (follower-adjusted judgment allowed — state
-     the reasoning on the card).
-   - If neither yields anything, the card says "No verifiable viral posts
-     found (corpus miss; live sample shows no outliers)." Never pad.
+   Apify reports `likes`, which undercount LinkedIn's full reaction total —
+   say so once on the card, and never mix like-counts with any other
+   engagement figure in one stat.
+3. **Top viral posts (up to 5)** — computed from the same 25-post sample:
+   top 5 by total engagement (likes + comments + shares). Flag any post
+   ≥ 2× the creator's own sample median as an outlier. Label the section
+   honestly: this is sample-relative ("their best of the last 25 posts"),
+   not an all-time-history claim. If the sample shows no spread — every
+   post near the median — say "no outliers in the sample; engagement is
+   uniform." Never pad.
 
 ## Strategy read
 
-Each card derives, from the mined rows only: cadence (posts/week from the
-recent-sample dates), format mix (text/image/video/document split; corpus
-`format_archetype` where available), hook patterns (quote 2–3 verbatim
+Each card derives, from the mined sample only: cadence (posts/week from the
+sample dates), format mix (text/image/video/document split from the post
+items), hook patterns (quote 2–3 verbatim
 opening lines and name the pattern), pillars (the topics they actually post
 about), tone, CTA habits, and the outliers-vs-baseline delta — what their
 viral posts do that their median post doesn't. Then "How to copy this for
@@ -280,25 +226,24 @@ NOT to copy, mapped to the client's actual pillar names from context.md.
 
 ## Budget
 
-- Apify: ≤ 6 actor runs per session total (≤ 2 discovery + mining runs at
-  ≤ 3 creators each), maxItems ≤ 50 each, `fetch-actor-details` once per
+- Apify: ≤ 8 actor runs per session total (≤ 3 discovery + mining runs at
+  ≤ 2 creators each), maxItems ≤ 50 each, `fetch-actor-details` once per
   session before the first call. If the shortlist would blow the budget,
   STOP and ask — split across sessions or shrink the list.
-- Supabase: SELECT-only, result sets capped as shown above.
 
 ## Degradation order
 
-Never fail the whole run because one source is down; every card states what
-was skipped.
+Never pretend a down source didn't matter; every card states what was
+skipped.
 
-1. **Supabase down** → skip corpus discovery and corpus viral lookup;
-   discover mode becomes Apify-only; "Top viral" limited to live-sample
-   outliers, labeled "(live sample only — corpus unavailable)".
-2. **Apify down** → corpus-only cards: no recent-15 (say so plainly),
-   virals from corpus rows, profile from web search with followers
-   `[unverified]`, card stamped "STALE — corpus data only, last seen
-   <date>"; ask before proceeding.
-3. **Both down** → nothing verifiable to mine; stop and say so.
+1. **Virio down** → client resolution falls back to local `clients/`
+   folders (say so); context.md builds are unavailable — single-link/list
+   modes proceed with the generic-warning path, discover mode needs an
+   existing context.md.
+2. **Apify down** → there is nothing verifiable to scrape. Offer exactly
+   two options: stop and retry later, or produce profile-stub cards from
+   web search only, with every metric `[unverified]` and no posts. Never
+   fabricate a recent-15 or viral list.
 
 ## Select what to copy (STOP)
 

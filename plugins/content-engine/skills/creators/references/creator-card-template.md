@@ -8,7 +8,7 @@ run_id: <YYYY-MM-DD-<client>-creators-NN>
 command: </content-engine:creators | null>
 skills: [<from run-log resolver>]
 plugins: [<from run-log resolver>]
-connectors: [<from run-log resolver — supabase|apify|exa, whichever actually answered>]
+connectors: [<from run-log resolver — apify|exa|virio (context only), whichever actually answered>]
 sources: [<queries run + URLs actually read>]
 creator: <Creator Name>
 creator_slug: <kebab-full-name>
@@ -27,15 +27,16 @@ Up: [Creator roster](index.md)
 ## Profile
 
 <Name, headline, company, followers, profile URL — each with its source
-(apify author metadata | corpus row | web). `[unverified]` where no source
-answered. Never estimated.>
+(apify author metadata | web). `[unverified]` where no source answered.
+Never estimated.>
 
 ## Metrics snapshot
 
-<Posts/90d · median reactions across the recent sample · outlier count
-(corpus + live) · engagement-rate proxy (marked `[unverified]` if followers
-are) · score breakdown: consistency n/4 + engagement n/3 + activity n/2 +
-relevance n/1. Every number traces to a row listed below.>
+<Posts/90d · median likes across the 25-post sample · sample outliers
+(posts ≥ 2× the creator's sample median) · engagement-rate proxy (marked
+`[unverified]` if followers are) · score breakdown: consistency n/4 +
+engagement n/3 + activity n/2 + relevance n/1. Every number traces to a
+post listed below.>
 
 ## 15 most recent posts
 
@@ -46,11 +47,12 @@ relevance n/1. Every number traces to a row listed below.>
 
 ## Top viral posts
 
-<Up to 5, best first. Per post: verbatim hook as a blockquote ·
-reactions / comments / reposts · engagement_score (corpus rows only) ·
-posted date · URL · source (corpus: viral_posts_all | outlier / live outlier)
-· one line on why it hit. If nothing verifiable: "No verifiable viral posts
-found (corpus miss; live sample shows no outliers)." Never padded.>
+<Up to 5, best first — top of the 25-post sample by total engagement
+(likes + comments + shares), labeled honestly as sample-relative ("their
+best of the last 25 posts"). Per post: verbatim hook as a blockquote ·
+likes / comments / shares · posted date · URL · outlier flag when ≥ 2× the
+creator's sample median · one line on why it hit. If engagement is uniform
+across the sample, say so. Never padded.>
 
 ## Winning posts — full text
 
@@ -62,7 +64,7 @@ without re-scraping.>
 
 <Derived only from the rows above — no vibes:
 - **Cadence** — posts/week from the recent-sample dates
-- **Format mix** — text / image / video / document split; corpus `format_archetype` where available
+- **Format mix** — text / image / video / document split from the post items
 - **Hook patterns** — quote 2–3 verbatim opening lines and name the pattern
 - **Pillars** — the 3–5 topics they actually post about
 - **Tone** — analyst / practitioner / provocateur / educator

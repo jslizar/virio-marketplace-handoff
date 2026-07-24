@@ -37,14 +37,14 @@ pipeline:
 posting pipeline. Three modes, detected from your request:
 
 - **Discover** — "find influencers for [client]": derives niche keywords from
-  the client's context.md, discovers creators from the Supabase corpus (plus
-  an Apify top-up when the corpus runs thin), filters out competitors,
-  inactives, and one-hit wonders, and presents a ranked longlist. You pick
-  the shortlist (default 5). Clients resolve via Virio first
-  (`content_publishers_list`), like the rest of the engine — local `clients/`
-  folders are working copies, not the roster; a missing context.md is built
-  from Virio content settings via the client skill. Virio is context-only:
-  all post/profile scraping is Apify.
+  the client's context.md, discovers creators via Apify LinkedIn keyword
+  search, filters out competitors, company pages, and one-hit wonders, and
+  presents a ranked longlist. You pick the shortlist (default 5). Clients
+  resolve via Virio first (`content_publishers_list`), like the rest of the
+  engine — local `clients/` folders are working copies, not the roster; a
+  missing context.md is built from Virio content settings via the client
+  skill. Division of labor: Virio is context-only, Apify does all discovery
+  and scraping, and creator mining never queries Supabase.
 - **Single-link** — "copy this person's strategy" + a LinkedIn profile URL:
   skips discovery, mines that person.
 - **List** — paste creator names/handles: resolves each to a profile, you
@@ -95,4 +95,4 @@ Millie's BOFU is empty by design — her Bottom of Funnel tab is all ABM-style p
 
 ## Data boundaries
 
-Funnel-lane discovery reads only `viral_posts_all` (Supabase, project `jacob-content`). ABM-lane discovery uses the curated ABM bank + Apify. Millie's library is never auto-refreshed. Creator mining reads `viral_posts_all` and `outlier` read-only — it never writes to the corpus, and never touches `viral_posts`.
+Funnel-lane discovery reads only `viral_posts_all` (Supabase, project `jacob-content`). ABM-lane discovery uses the curated ABM bank + Apify. Millie's library is never auto-refreshed. Creator mining is Apify-only — it never queries Supabase at all; Virio supplies client context only.
