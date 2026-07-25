@@ -36,17 +36,21 @@ pipeline:
 `/content-engine:creators` mines creator strategies without running the
 posting pipeline. Three modes, detected from your request:
 
-- **Discover** — "find influencers for [client]": derives niche keywords from
-  the client's context.md, discovers creators via Apify LinkedIn keyword
-  search, filters out competitors, company pages, and one-hit wonders, and
-  presents a ranked longlist. You pick the shortlist (default 5). Clients
-  resolve via Virio first (`content_publishers_list`), like the rest of the
-  engine — local `clients/` folders are working copies, not the roster; a
-  missing context.md is built from Virio content settings via the client
-  skill. Division of labor: Virio is context-only, Apify does all discovery
-  and scraping, and creator mining never queries Supabase.
-- **Single-link** — "copy this person's strategy" + a LinkedIn profile URL:
-  skips discovery, mines that person.
+- **Discover** — "find influencers for [client]": derives search angles from
+  the client's context.md, finds creators by web-searching the client's
+  space, filters out competitors and company pages, and presents the
+  candidates with sources. You pick the shortlist (default 5); each pick
+  gets a full Apify LinkedIn scrape (~50 posts). Clients resolve via Virio
+  first (`content_publishers_list`), like the rest of the engine — local
+  `clients/` folders are working copies, not the roster; a missing
+  context.md is built from Virio content settings via the client skill.
+  Division of labor: Virio is context-only, web search finds creators,
+  Apify does all scraping, and creator mining never queries Supabase.
+- **Single-link (+ lookalikes)** — "copy this person's strategy" + a
+  LinkedIn profile URL: mines that person first, then derives their niche
+  from their own posts and offers (or runs, if asked) a lookalike search
+  for similar creators — mined the same way, with the final strategy
+  spanning seed + lookalikes.
 - **List** — paste creator names/handles: resolves each to a profile, you
   confirm, then it mines each one.
 

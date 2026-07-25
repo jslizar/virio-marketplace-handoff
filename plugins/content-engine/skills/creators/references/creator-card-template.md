@@ -32,10 +32,10 @@ Never estimated.>
 
 ## Metrics snapshot
 
-<Posts/90d · median likes across the 25-post sample · sample outliers
-(posts ≥ 2× the creator's sample median) · engagement-rate proxy (marked
-`[unverified]` if followers are) · score breakdown: consistency n/4 +
-engagement n/3 + activity n/2 + relevance n/1. Every number traces to a
+<Posts/90d · median total engagement across the scraped pull (last ~50
+posts) · outliers (posts ≥ 2× the creator's median) · engagement-rate proxy
+(marked `[unverified]` if followers are) · score breakdown: consistency n/4
++ engagement n/3 + activity n/2 + relevance n/1. Every number traces to a
 post listed below.>
 
 ## 15 most recent posts
@@ -47,12 +47,12 @@ post listed below.>
 
 ## Top viral posts
 
-<Up to 5, best first — top of the 25-post sample by total engagement
-(likes + comments + shares), labeled honestly as sample-relative ("their
-best of the last 25 posts"). Per post: verbatim hook as a blockquote ·
-likes / comments / shares · posted date · URL · outlier flag when ≥ 2× the
-creator's sample median · one line on why it hit. If engagement is uniform
-across the sample, say so. Never padded.>
+<Up to 5, best first — top of the scraped pull by total engagement
+(likes + comments + shares), window stated plainly ("top of their last 50
+posts"). Per post: verbatim hook as a blockquote · likes / comments /
+shares · posted date · URL · outlier flag when ≥ 2× the creator's median ·
+one line on why it hit. If engagement is uniform across the pull, say so.
+Never padded.>
 
 ## Winning posts — full text
 
