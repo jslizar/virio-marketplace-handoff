@@ -1,6 +1,6 @@
 ---
 name: x-creators
-description: Find and mine X (Twitter) creators whose strategy a client should copy. Use when the user says "copy this person's X strategy", "mine this X profile", "find X creators for [client]", "who should [client] copy on Twitter/X", pastes an x.com or twitter.com profile URL, or pastes a list of X handles. Discovers creators by web-searching the client's space (or derives lookalikes from a pasted seed), scrapes each creator via Apify (apidojo/twitter-profile-scraper), and presents top-performing posts plus a strategy read; the user selects what to copy and the skill compiles a complete client strategy at clients/<slug>/x-creators/. Supports quick (~100 posts) and deep (12-month / ~1000 posts with Story arc) depths. Strategy mining for content creation — NOT outreach scoring. LinkedIn profiles belong to the creators skill, not this one.
+description: Find and mine X (Twitter) creators whose strategy a client should copy. Use when the user says "copy this person's X strategy", "mine this X profile", "find X creators for [client]", "who should [client] copy on Twitter/X", pastes an x.com or twitter.com profile URL, or pastes a list of X handles. Discovers creators by web-searching the client's space (or derives lookalikes from a pasted seed), scrapes each creator via Apify (apidojo/twitter-profile-scraper), and presents top-performing posts plus a strategy read; the user selects what to copy and the skill compiles a complete client strategy at clients/{slug}/x-creators/. Supports quick (~100 posts) and deep (12-month / ~1000 posts with Story arc) depths. Strategy mining is for content creation, NOT outreach scoring. LinkedIn profiles belong to the creators skill, not this one.
 ---
 
 # X Creators
@@ -127,8 +127,13 @@ STOP.
 
 ## Mining — every mode converges here
 
-Pinned actor: `apidojo/twitter-profile-scraper` (id `dy7gIgPRMhrOrfW0f`).
+Default actor: `apidojo/twitter-profile-scraper` (id `dy7gIgPRMhrOrfW0f`).
 `fetch-actor-details` once per session before the first call.
+
+Keep this actor as the default route. If the user explicitly asks for Xquik,
+needs rich normalized output, or requests public audience context, read
+`references/xquik-actors.md` before any Actor call. That reference adds both
+Xquik routes without replacing this default.
 
 Validated input shape (2026-07-27 spike — do not regress):
 
