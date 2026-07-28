@@ -1,7 +1,7 @@
 {
   "name": "content-engine",
-  "version": "0.11.0",
-  "description": "Unified LinkedIn content engine: one pipeline for ABM, TOFU, MOFU, and BOFU posts, pulling viral formats from selectable libraries (Virio corpus, Millie's curated list, and the weekly Emerging scan \u2014 multi-select, pooled). Resolves named clients via Virio first (no web-guessing who they are). Pick a winning draft and it generates a paste-ready Claude graphic prompt. Self-heals a stale local library. Also mines LinkedIn creator strategies per client \u2014 discover creators in the client's space, or mine a pasted profile or list \u2014 into per-creator strategy cards (/content-engine:creators). Merges the former abm-engine and funnel-engine plugins.",
+  "version": "0.12.0",
+  "description": "Unified LinkedIn + X content engine: one pipeline for ABM, TOFU, MOFU, and BOFU posts, pulling viral formats from selectable libraries (Virio corpus, Millie's curated list, and the weekly Emerging scan \u2014 multi-select, pooled). Resolves named clients via Virio first (no web-guessing who they are). Pick a winning draft and it generates a paste-ready Claude graphic prompt. Self-heals a stale local library. Also mines LinkedIn and X creator strategies per client \u2014 discover creators in the client's space, or mine a pasted profile or list (quick or deep Story-arc pulls) \u2014 into per-creator strategy cards (/content-engine:creators, /content-engine:x-creators). Merges the former abm-engine and funnel-engine plugins.",
   "author": {
     "name": "Jacob Lizarraga"
   },
@@ -9,10 +9,13 @@
   "repository": "https://github.com/jslizar/marketplace",
   "keywords": [
     "linkedin",
+    "x",
+    "twitter",
     "content",
     "abm",
     "funnel",
     "viral-formats",
-    "creators"
+    "creators",
+    "x-creators"
   ]
 }

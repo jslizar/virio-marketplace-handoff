@@ -21,8 +21,8 @@ Up: [<Client>](../context.md)
 
 <Sorted by score, best first. "Last mined" tells you when a card goes stale.>
 
-| Creator | Headline | Score | Outliers | Cadence | Last mined | Card |
-|---|---|---|---|---|---|---|
+| Creator | Headline | Score | Depth | Outliers | Cadence | Last mined | Card |
+|---|---|---|---|---|---|---|---|
 
 ## Dropped
 

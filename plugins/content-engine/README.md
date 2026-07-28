@@ -30,43 +30,59 @@ pipeline:
 | draft | Ship-ready candidates with de-slop + QA gate |
 | graphic-prompt | Turn the chosen post into a Claude graphic-build prompt (also `/content-engine:graphic`) |
 | creators | Discover and mine LinkedIn creators into per-client strategy cards (also `/content-engine:creators`) |
+| x-creators | Discover and mine X (Twitter) creators into per-client strategy cards (also `/content-engine:x-creators`) |
 
 ## Creator mining (side door)
 
-`/content-engine:creators` mines creator strategies without running the
-posting pipeline. Three modes, detected from your request:
+`/content-engine:creators` (LinkedIn) and `/content-engine:x-creators` (X)
+mine creator strategies without running the posting pipeline. Both support
+**quick** and **deep** depths — deep adds a Story arc (eras, inflection
+posts, engagement trend, formats tried/kept/dropped, all-time hits) from a
+staged `.data/` summary so large pulls never dump into chat.
+
+### LinkedIn — `/content-engine:creators`
+
+Three modes, detected from your request:
 
 - **Discover** — "find influencers for [client]": derives search angles from
   the client's context.md, finds creators by web-searching the client's
   space, filters out competitors and company pages, and presents the
   candidates with sources. You pick the shortlist (default 5); each pick
-  gets a full Apify LinkedIn scrape (~50 posts). Clients resolve via Virio
-  first (`content_publishers_list`), like the rest of the engine — local
+  gets an Apify LinkedIn scrape. Clients resolve via Virio first
+  (`content_publishers_list`), like the rest of the engine — local
   `clients/` folders are working copies, not the roster; a missing
   context.md is built from Virio content settings via the client skill.
   Division of labor: Virio is context-only, web search finds creators,
   Apify does all scraping, and creator mining never queries Supabase.
 - **Single-link (+ lookalikes)** — "copy this person's strategy" + a
-  LinkedIn profile URL: mines that person first, then derives their niche
-  from their own posts and offers (or runs, if asked) a lookalike search
-  for similar creators — mined the same way, with the final strategy
-  spanning seed + lookalikes.
+  LinkedIn profile URL: mines that person first (default **deep**), then
+  derives their niche from their own posts and offers (or runs, if asked)
+  a lookalike search for similar creators.
 - **List** — paste creator names/handles: resolves each to a profile, you
-  confirm, then it mines each one.
+  confirm, then it mines each one (default **quick**).
+
+Depths: quick ~50 posts via `harvestapi/linkedin-post-search` (~$0.10 at
+$2/1k posts); deep ~500–1,000 posts via `harvestapi/linkedin-profile-posts`
+(~$1–$2) plus a one-post profile fetch for follower counts.
 
 Every mined creator gets a strategy card at
 `clients/<slug>/creators/<creator-slug>.md` — their 15 most recent posts, top
-viral posts (verbatim hooks + full text), and a strategy read (cadence,
-format mix, hook patterns, pillars, tone) with a client-specific "how to copy
-this" section — plus a roster `index.md`. After the cards, you select what
-to copy (whole creators, specific posts, or patterns) and the skill compiles
-`clients/<slug>/creators/strategy.md`: the complete copy-this strategy —
-post strategy mapped to the client's pillars, a posting schedule reconciled
-with their cadence, example posts verbatim, and a library of posts to copy.
-Cards and strategy feed the copy-post plugin (style profiles via
-style-library) and scout (format specs); the skill offers those handoffs.
-It is research, not a pipeline stage — it never drafts posts and never
-scores creators for outreach.
+viral posts (verbatim hooks + full text), optional Story arc, and a strategy
+read with a client-specific "how to copy this" section — plus a roster
+`index.md`. After the cards, you select what to copy and the skill compiles
+`clients/<slug>/creators/strategy.md`. Cards feed copy-post (style-library)
+and scout (format specs). Research only — never drafts posts, never scores
+for outreach. X profile URLs route to `x-creators`.
+
+### X — `/content-engine:x-creators`
+
+Same three modes for `x.com` / `twitter.com` profiles and handles. Scrapes
+via `apidojo/twitter-profile-scraper` (~$0.04 quick / ~$0.40 deep per
+creator on paid Apify plans). Output lands at
+`clients/<slug>/x-creators/`. Pure retweets are excluded from strategy
+stats; quote-tweets and threads are kept. Handoffs: style-library and
+copy-post only — **no scout** (scout is LinkedIn-lane). Outreach DMs belong
+to founder-gtm `gtm-x-outreach`, not here.
 
 ## Libraries
 

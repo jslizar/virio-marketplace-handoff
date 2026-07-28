@@ -15,6 +15,7 @@ creator_slug: <kebab-full-name>
 linkedin_url: <https://www.linkedin.com/in/...>
 followers: <n | "[unverified]">
 mode: <discover | single-link | list>
+depth: <quick | deep>
 score: <n>/10
 ---
 
@@ -22,7 +23,7 @@ score: <n>/10
 
 Up: [Creator roster](index.md)
 
-> 🕵️ Strategy card for <client>: <one line — who this is, why they made the cut, which sources answered, mined <YYYY-MM-DD>>.
+> 🕵️ Strategy card for <client>: <one line — who this is, why they made the cut, depth, which sources answered, mined <YYYY-MM-DD>>.
 
 ## Profile
 
@@ -32,11 +33,11 @@ Never estimated.>
 
 ## Metrics snapshot
 
-<Posts/90d · median total engagement across the scraped pull (last ~50
-posts) · outliers (posts ≥ 2× the creator's median) · engagement-rate proxy
-(marked `[unverified]` if followers are) · score breakdown: consistency n/4
-+ engagement n/3 + activity n/2 + relevance n/1. Every number traces to a
-post listed below.>
+<Posts in pull · median total engagement across the scraped pull · outliers
+(posts ≥ 2× the creator's median) · engagement-rate proxy (marked
+`[unverified]` if followers are) · score breakdown: consistency n/4 +
+engagement n/3 + activity n/2 + relevance n/1. Every number traces to a
+post listed below. State the window ("last 50" / "deep 500").>
 
 ## 15 most recent posts
 
@@ -59,6 +60,22 @@ Never padded.>
 <Full post text verbatim for up to 5 winners, each under its own `### <hook>`
 heading with the post URL. This is what feeds post-deconstruct / style-library
 without re-scraping.>
+
+## Story arc
+
+<Deep pulls only — omit this section on quick cards. Derived from the staged
+`.data/` summary, not from eyeballing raw JSON:
+
+- **Eras** — what they posted about per quarter (or month if <6 months of
+  data) and how the mix shifted
+- **Inflection posts** — outliers that mark a topic or format turn
+- **Engagement trend** — median engagement over time (up / flat / down)
+- **Formats tried / kept / dropped** — text / image / video / document mix
+  over eras
+- **All-time greatest hits** — top posts across the full deep pull
+
+Follower growth over time is NOT in the scrape — do not invent a trajectory
+from audience size.>
 
 ## Strategy read
 

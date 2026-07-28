@@ -1,6 +1,6 @@
 ---
 name: creators
-description: Find and mine LinkedIn creators whose strategy a client should copy. Use when the user says "find influencers for [client]", "who should [client] copy", "copy this person's strategy" with a LinkedIn profile link, "find creators like this person", "mine this creator", "creator research for [client]", or pastes a list of creator names/handles. Discovers creators by web-searching the client's space (or derives lookalikes from a pasted seed profile), scrapes each creator's LinkedIn via Apify, and presents their top-performing posts and strategy; the user selects what to copy and the skill compiles a complete client strategy at clients/<slug>/creators/. Strategy mining for content creation — NOT KOL outreach scoring.
+description: Find and mine LinkedIn creators whose strategy a client should copy. Use when the user says "find influencers for [client]", "who should [client] copy", "copy this person's strategy" with a LinkedIn profile link, "find creators like this person", "mine this creator", "creator research for [client]", or pastes a list of creator names/handles. Discovers creators by web-searching the client's space (or derives lookalikes from a pasted seed profile), scrapes each creator's LinkedIn via Apify, and presents their top-performing posts and strategy; the user selects what to copy and the skill compiles a complete client strategy at clients/<slug>/creators/. Supports quick (~50 posts) and deep (~500–1000 posts / 12 months with Story arc) depths. X/Twitter profile URLs belong to the x-creators skill, not this one. Strategy mining for content creation — NOT KOL outreach scoring.
 ---
 
 # Creators
@@ -43,11 +43,17 @@ asked without its content in the chat above it is a bug.
 
 Detect the mode from the request, in this order:
 
+If the request contains an `x.com/` or `twitter.com/` profile URL (and no
+LinkedIn URL), stop and route to the `x-creators` skill
+(`${CLAUDE_PLUGIN_ROOT}/skills/x-creators/SKILL.md`) — or run it if the
+user confirms.
+
 1. **Single-link (seed + lookalikes)** — the request contains a
    `linkedin.com/in/` URL → mine that seed profile first. If the request
    also asks for similar creators ("find more like them", "lookalike",
    "creators like this"), continue into lookalike discovery automatically;
-   otherwise offer it after the seed's card is built.
+   otherwise offer it after the seed's card is built. Default depth for
+   single-link / "tell me their story" requests: **deep**.
 2. **List** — the request contains a pasted list of creator names or handles
    (no profile URLs) → skip discovery. Resolve each name to a LinkedIn
    profile URL via web search (`<name> LinkedIn site:linkedin.com`), checking
@@ -158,19 +164,31 @@ just say it's one scrape run per creator. STOP.
    + lookalikes, and strategy.md says which patterns came from the seed vs
    the lookalikes.
 
+## Depth choice (STOP)
+
+Before mining, present cost estimates and ask:
+
+| Depth | Pull | Approx cost | Card shape |
+|---|---|---|---|
+| **Quick** (default for discover/list) | ~50 posts | ~$0.10/creator at $2/1k | Recent-15, top-5, strategy read |
+| **Deep** (default for single-link / "tell me their story") | ~500–1,000 posts or 12 months | ~$1–$2/creator | + Story arc |
+
+Pricing confirmed 2026-07-27: harvestapi LinkedIn actors are **$2 per 1,000
+posts** ($1.50 with Apify plan discounts), pay-per-result only. Confirm when
+shortlist × depth exceeds ~$5 total. STOP.
+
 ## Mining — every mode converges here
 
-One Apify run per creator — pinned actor `harvestapi/linkedin-post-search`
-(id `buIWk2uOUzTmcLsuB`), `fetch-actor-details` once per session before the
-first call:
+`fetch-actor-details` once per session per actor before the first call.
+
+### Quick — pinned actor `harvestapi/linkedin-post-search` (id `buIWk2uOUzTmcLsuB`)
 
 ```json
 {"authorUrls": ["https://www.linkedin.com/in/<creator>/"],
  "maxPosts": 50, "profileScraperMode": "main"}
 ```
 
-The actor is cheap — 50 posts is the default depth; raise it if the user
-wants deeper history. Two validated gotchas (2026-07-22), do not regress:
+Two validated gotchas (2026-07-22), do not regress:
 
 - **Do NOT pass `sortBy` or `postedLimit` with `authorUrls`** — the run
   succeeds but returns 0 items. Author feeds come back recent-first; sort
@@ -183,12 +201,52 @@ wants deeper history. Two validated gotchas (2026-07-22), do not regress:
   `fields: "linkedinUrl,content,postedAt.date,engagement.likes,engagement.comments,engagement.shares,type"`
   for the posts.
 
-Per creator, from that pull:
+### Deep — profile via post-search + posts via `harvestapi/linkedin-profile-posts` (id `A3cAPGpwBEG8RJwse`)
 
-1. **Profile** — `author.followerCount` (live), `author.headline`,
-   `author.about`, `author.location.linkedinText`, current company from
-   `author.experience` if needed. Any field the scrape doesn't return →
-   web-search fallback, else `[unverified]`.
+Validated 2026-07-27: `linkedin-profile-posts` is the right actor for
+author-only deep scrapes (`targetUrls`, `maxPosts`, same $2/1k pricing).
+Its `short`/`full` profile modes do **not** return `followerCount` —
+so deep pulls always do a one-post profile fetch first:
+
+1. **Profile (one item):** `harvestapi/linkedin-post-search` with
+   `authorUrls`, `maxPosts: 1`, `profileScraperMode: "main"`, projected
+   author fields only (same gotchas as quick).
+2. **Posts:** `harvestapi/linkedin-profile-posts`:
+
+```json
+{"targetUrls": ["https://www.linkedin.com/in/<creator>/"],
+ "maxPosts": 500,
+ "profileScraperMode": "short",
+ "includeReposts": false}
+```
+
+`maxPosts: 0` scrapes all available posts — only use when the user
+explicitly asks for full history, and state the cost risk first.
+Deep default is 500; raise to 1000 or a `postedLimitDate` 12-month window
+when asked.
+
+### Staging + summarize (required for deep; optional for quick)
+
+Deep pulls never enter chat raw:
+
+1. Stage posts to `clients/<slug>/creators/.data/<creator-slug>.json`
+2. Run:
+
+```bash
+python3 content-agent/scripts/creator-summarize/summarize.py \
+  --platform linkedin \
+  --input clients/<slug>/creators/.data/<creator-slug>.json \
+  --out clients/<slug>/creators/.data/<creator-slug>.summary.json
+```
+
+3. Read the summary + `winners_full_text` only.
+
+### Per creator, from that pull / summary
+
+1. **Profile** — `author.followerCount` (live, from the main-mode one-shot),
+   `author.headline`, `author.about`, `author.location.linkedinText`,
+   current company from `author.experience` if needed. Any field the scrape
+   doesn't return → web-search fallback, else `[unverified]`.
 2. **15 most recent posts** — the newest 15: URL, full text, date, likes,
    comments, shares. The hook is the first line of `content`. Skip rows
    with empty `content`. (Apify reports `likes`, which undercount
@@ -196,8 +254,11 @@ Per creator, from that pull:
 3. **Top-performing posts (up to 5)** — top of the full pull by total
    engagement (likes + comments + shares). Flag any post ≥ 2× the
    creator's median as an outlier. State the window plainly ("top of their
-   last 50 posts"). If engagement is uniform across the pull, say so.
-   Never pad.
+   last 50 posts" / "top of deep 500-post pull"). If engagement is uniform
+   across the pull, say so. Never pad.
+4. **Story arc** — deep only, from the summary: eras by quarter, inflection
+   posts, engagement trend, formats tried/kept/dropped, all-time greatest
+   hits. Follower growth over time is NOT in the scrape — do not invent it.
 
 ## Card score — computed from the scraped pull
 
@@ -214,9 +275,10 @@ pull dates), format mix (text/image/video/document split from the post
 items), hook patterns (quote 2–3 verbatim opening lines and name the
 pattern), pillars (the topics they actually post about), tone, CTA habits,
 and the outliers-vs-baseline delta — what their top posts do that their
-median post doesn't. Then "How to copy this for <client>": which patterns
-transfer to the client's voice and pillars, what NOT to copy, mapped to the
-client's actual pillar names from context.md.
+median post doesn't. Deep cards put the **Story arc** section (from the
+summary script) above this Strategy read. Then "How to copy this for
+<client>": which patterns transfer to the client's voice and pillars, what
+NOT to copy, mapped to the client's actual pillar names from context.md.
 
 ## Output
 
@@ -236,8 +298,9 @@ client's actual pillar names from context.md.
 
 ## Budget
 
-Sanity, not scarcity: the actor is free-tier and one 50-post run per
-creator is the default. `fetch-actor-details` once per session. If a
+State the cost estimate at the depth STOP ($2/1k posts on harvestapi). Quick
+default is one 50-post run per creator; deep is one profile one-shot + one
+profile-posts run. `fetch-actor-details` once per session per actor. If a
 shortlist exceeds ~10 creators, say how many runs it will take and confirm
 before proceeding.
 
@@ -315,10 +378,11 @@ offer as a plain question:
 ## Rules
 
 - Stop at every marked decision point — search angles, present-creators
-  pick, list-mode resolution, lookalike offer, select-what-to-copy,
-  card/strategy overwrite. The user chooses; you recommend. Every stop
-  follows "Presenting decisions": content in the chat first, short-label
-  question second.
+  pick, list-mode resolution, depth choice, lookalike offer,
+  select-what-to-copy, card/strategy overwrite. The user chooses; you
+  recommend. Every stop follows "Presenting decisions": content in the chat
+  first, short-label question second.
+- Platform guard: `x.com` / `twitter.com` profile URLs → `x-creators` skill.
 - No pipeline coupling: never trigger the post orchestrator, and never let
   a card substitute for a format spec or a style profile — it feeds them.
 - Purpose guard: if the user asks for outreach scoring, tiers, or outreach
