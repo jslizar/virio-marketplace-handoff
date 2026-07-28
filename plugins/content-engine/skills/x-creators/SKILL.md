@@ -149,6 +149,9 @@ Validated input shape (2026-07-27 spike — do not regress):
 - `getAboutData: true` adds account metadata (~$0.002) but does **not**
   return `author.followers` (validated). Leave it false unless the user
   wants creation-date / username-history metadata.
+- **Wait for `SUCCEEDED`.** `waitForFinish` can return while status is still
+  `READY`/`RUNNING`. Poll the run until `SUCCEEDED` (or failed) before
+  reading the dataset.
 
 ### Validated output fields (2026-07-27)
 
